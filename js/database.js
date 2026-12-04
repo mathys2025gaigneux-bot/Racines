@@ -91,6 +91,7 @@ export const db = {
 export const DEFAULT_SETTINGS = {
   goal: 3,
   gatewayUrl: '',
+  aiInput: 'auto',
   gatewayToken: '',
   gatewayModel: '',
   lastBackup: null,

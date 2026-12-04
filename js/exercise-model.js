@@ -15,7 +15,7 @@ export const PCSI_CHAPTERS = [
 export const QUESTION_KINDS = ['', 'démonstration', 'calcul', 'application'];
 
 export function blankQuestion(label = '') {
-  return { id: uid('q'), label, text: '', result: '', kind: '', context: '' };
+  return { id: uid('q'), label, text: '', result: '', kind: '', context: '', correction: '' };
 }
 
 export function blankExercise(partial = {}) {
@@ -100,6 +100,7 @@ function normQuestion(q, label, context = '', forceLabel = false) {
     result: str(q.result ?? q.intermediateResult),
     kind: ['démonstration', 'calcul', 'application'].includes(str(q.kind)) ? str(q.kind) : '',
     context: str(q.context) || context,
+    correction: str(q.correction),
   };
 }
 

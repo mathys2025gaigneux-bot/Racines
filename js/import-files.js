@@ -52,11 +52,13 @@ async function pdfToItems(file, onProgress) {
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     await page.render({ canvasContext: ctx, viewport: vp }).promise;
     const url = canvas.toDataURL('image/jpeg', 0.85);
-    items.push({ kind: 'image', mime: 'image/jpeg', data: toBase64(url), page: p, preview: url });
+    let pageText = '';
     try {
       const tc = await page.getTextContent();
-      rawText += tc.items.map((i) => i.str + (i.hasEOL ? '\n' : '')).join('') + '\n';
+      pageText = tc.items.map((i) => i.str + (i.hasEOL ? '\n' : '')).join('');
+      rawText += pageText + '\n';
     } catch { /* texte non disponible */ }
+    items.push({ kind: 'image', mime: 'image/jpeg', data: toBase64(url), page: p, preview: url, text: pageText });
     page.cleanup();
   }
   doc.destroy?.();
