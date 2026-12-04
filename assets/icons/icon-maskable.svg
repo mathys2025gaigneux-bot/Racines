@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+<defs>
+  <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#21503A"/><stop offset="1" stop-color="#0B2218"/></linearGradient>
+  <radialGradient id="glow" cx="0.5" cy="0.36" r="0.62"><stop offset="0" stop-color="#58986A" stop-opacity=".6"/><stop offset="1" stop-color="#58986A" stop-opacity="0"/></radialGradient>
+  <linearGradient id="stone" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#C2C0B1"/><stop offset="1" stop-color="#686B64"/></linearGradient>
+  <linearGradient id="leafA" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#4F8E55"/><stop offset="1" stop-color="#B9DA9C"/></linearGradient>
+  <linearGradient id="leafB" x1="1" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#386F46"/><stop offset="1" stop-color="#9CC78C"/></linearGradient>
+  <linearGradient id="cream" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F8EFD4"/><stop offset="1" stop-color="#D6C597"/></linearGradient>
+</defs>
+<rect width="512" height="512" fill="url(#bg)"/><rect width="512" height="512" fill="url(#glow)"/>
+<g transform="translate(256 262) scale(0.74) translate(-256 -262)">
+<g id="art">
+  <path d="M52 466 Q60 404 138 400 L376 400 Q454 404 462 466 Z" fill="url(#stone)"/>
+  <path d="M112 402 Q142 390 182 402 Q208 394 246 402 L246 410 L112 410Z" fill="#74AE6C"/>
+  <path d="M310 402 Q340 392 380 402 L380 410 L310 410Z" fill="#5E9A5B"/>
+  <path d="M150 440 l16 -12 l8 14 M330 436 l14 -10 l6 12" fill="none" stroke="#5B5F58" stroke-width="5" stroke-linecap="round" opacity=".7"/>
+  <path d="M196 362 C176 390 150 410 116 422 M196 362 C196 396 196 428 192 452 M196 362 C228 388 262 408 306 420" fill="none" stroke="#E7D3A6" stroke-width="13" stroke-linecap="round"/>
+  <path d="M112 292 L148 268 L196 376 L266 196 L436 196" fill="none" stroke="url(#cream)" stroke-width="34" stroke-linecap="round" stroke-linejoin="round"/>
+  <g transform="translate(0 -44)"><g fill="url(#leafB)"><circle cx="238" cy="172" r="34"/><circle cx="300" cy="182" r="42"/><circle cx="372" cy="176" r="40"/><circle cx="426" cy="170" r="30"/></g>
+  <g fill="url(#leafA)"><circle cx="262" cy="144" r="46"/><circle cx="332" cy="116" r="56"/><circle cx="404" cy="140" r="46"/></g>
+  <g fill="#F4E7B0" opacity=".9"><circle cx="318" cy="96" r="7"/><circle cx="268" cy="132" r="5"/><circle cx="396" cy="124" r="6"/></g></g>
+</g></g></svg>
