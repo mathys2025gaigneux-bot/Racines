@@ -2,12 +2,12 @@
 import { h, icon, btn, openSheet, confirmDialog, toast, download, pickFiles, clear } from './dom.js';
 import { state, setGoal, reload, loadDemo, removeDemo, today } from '../js/state.js';
 import { db, exportAll, importAll, validateBackup, saveSetting, requestPersistence, STORES } from '../js/database.js';
-import { GatewayProvider } from '../js/ai-service.js';
+import { getProvider, errText } from '../js/ai-service.js';
 import { sectionTitle } from './components.js';
 import { canInstall, promptInstall, isStandalone, isIOS, applyUpdate, updateWaiting } from './pwa.js';
 import { go, refresh } from './nav.js';
 
-export const APP_VERSION = '1.0.0';
+export const APP_VERSION = '1.0.3';
 
 export async function downloadBackup({ includeSecrets = false, silent = false } = {}) {
   const data = await exportAll({ includeSecrets });
@@ -59,20 +59,23 @@ export function renderSettings(root) {
     h('p', { class: 'muted small' }, 'Modifier l’objectif ne réinitialise jamais votre historique ni votre série : les jours passés gardent l’objectif qui était le leur.')));
 
   /* IA */
-  const url = h('input', { class: 'input', id: 'ai-url', type: 'url', placeholder: 'https://racines-ia.votre-compte.workers.dev', value: st.gatewayUrl || '', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false' });
-  const token = h('input', { class: 'input', id: 'ai-token', type: 'password', placeholder: 'Jeton d’accès à votre passerelle', value: st.gatewayToken || '', autocomplete: 'off' });
-  const model = h('input', { class: 'input', id: 'ai-model', placeholder: 'Facultatif (sinon : modèle de la passerelle)', value: st.gatewayModel || '', autocomplete: 'off', autocapitalize: 'off' });
-  const status = h('p', { class: 'muted small', id: 'ai-status' }, st.gatewayUrl ? 'Passerelle configurée.' : 'Non configurée : les révisions fonctionnent, seule l’analyse de nouveaux documents par IA est indisponible (l’analyse locale reste possible).');
-  const saveAI = async () => { for (const [k, el] of [['gatewayUrl', url], ['gatewayToken', token], ['gatewayModel', model]]) { const v = el.value.trim(); await saveSetting(k, v); state.settings[k] = v; } };
+  const url = h('input', { class: 'input', id: 'ai-url', type: 'url', placeholder: 'https://openrouter.ai/api/v1', value: st.gatewayUrl || '', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false' });
+  const token = h('input', { class: 'input', id: 'ai-token', type: 'password', placeholder: 'Clé API (ou jeton de votre passerelle)', value: st.gatewayToken || '', autocomplete: 'off' });
+  const model = h('input', { class: 'input', id: 'ai-model', placeholder: 'Ex. openrouter/free, gpt-4o-mini…', value: st.gatewayModel || '', autocomplete: 'off', autocapitalize: 'off' });
+  const input = h('select', { class: 'input', id: 'ai-input' }, [['auto', 'Automatique (texte du PDF si possible, sinon images)'], ['text', 'Texte seulement'], ['images', 'Pages en images (modèle qui lit les images)']].map(([v, l]) => h('option', { value: v, selected: (st.aiInput || 'auto') === v || null }, l)));
+  const describe = () => { const p = getProvider(state.settings); return !state.settings.gatewayUrl ? 'Non configurée : les révisions fonctionnent, seule l’analyse de nouveaux documents par IA est indisponible (l’analyse locale reste possible).' : p.direct ? `Mode direct (API compatible OpenAI)${p.ready ? '' : ' — il manque la clé ou le modèle'}.` : 'Mode passerelle RACINES.'; };
+  const status = h('p', { class: 'muted small', id: 'ai-status' }, describe());
+  const saveAI = async () => { for (const [k, el] of [['gatewayUrl', url], ['gatewayToken', token], ['gatewayModel', model], ['aiInput', input]]) { const v = el.value.trim(); await saveSetting(k, v); state.settings[k] = v; } };
   root.append(h('section', { class: 'set-card card-stone' }, h('h2', null, 'Intelligence artificielle'),
-    h('p', { class: 'muted small' }, 'RACINES ne contient aucune clé d’API : l’analyse passe par votre passerelle sécurisée (voir le guide, dossier « backend »). Changer de modèle ou de fournisseur se fait côté passerelle.'),
-    h('label', { class: 'field' }, h('span', null, 'URL de la passerelle'), url), h('label', { class: 'field' }, h('span', null, 'Jeton'), token), h('label', { class: 'field' }, h('span', null, 'Modèle (optionnel)'), model), status,
+    h('p', { class: 'muted small' }, 'Deux façons de brancher l’IA. 1) Direct : collez l’adresse d’un fournisseur compatible OpenAI (ex. https://openrouter.ai/api/v1), votre clé API et un modèle. La clé reste uniquement dans le stockage de cet appareil (jamais dans le code de l’appli). 2) Passerelle sécurisée : l’adresse de votre Worker (dossier « backend ») et son jeton. RACINES reconnaît le mode automatiquement.'),
+    h('label', { class: 'field' }, h('span', null, 'URL du fournisseur ou de la passerelle'), url), h('label', { class: 'field' }, h('span', null, 'Clé API / jeton'), token), h('label', { class: 'field' }, h('span', null, 'Modèle'), model),
+    h('label', { class: 'field' }, h('span', null, 'Contenu envoyé à l’IA (mode direct)'), input), status,
     h('div', { class: 'row-actions' },
-      btn('Enregistrer', { cls: 'btn-ghost', icon: 'check', id: 'ai-save', onClick: async () => { await saveAI(); status.textContent = 'Enregistré.'; toast('Réglages IA enregistrés.'); } }),
-      btn('Tester la connexion', { cls: 'btn-primary', icon: 'sparkle', id: 'ai-test', onClick: async (e) => {
-        await saveAI(); status.textContent = 'Test en cours…';
-        try { const t = await new GatewayProvider({ url: state.settings.gatewayUrl, token: state.settings.gatewayToken, model: state.settings.gatewayModel }).ping(); status.textContent = `Connexion réussie (réponse : « ${String(t).slice(0, 40)} »).`; status.className = 'ok small'; }
-        catch (err) { status.textContent = err.message; status.className = 'warn small'; }
+      btn('Enregistrer', { cls: 'btn-ghost', icon: 'check', id: 'ai-save', onClick: async () => { await saveAI(); status.className = 'muted small'; status.textContent = `Enregistré. ${describe()}`; toast('Réglages IA enregistrés.'); } }),
+      btn('Tester la connexion', { cls: 'btn-primary', icon: 'sparkle', id: 'ai-test', onClick: async () => {
+        await saveAI(); status.className = 'muted small'; status.textContent = 'Test en cours…';
+        try { const t = await getProvider(state.settings).ping(); status.textContent = `Connexion réussie (réponse : « ${String(t).slice(0, 40)} »).`; status.className = 'ok small'; }
+        catch (err) { status.textContent = errText(err?.message ?? err); status.className = 'warn small'; }
       } }))));
 
   /* Sauvegarde */

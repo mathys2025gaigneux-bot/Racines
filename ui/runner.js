@@ -244,6 +244,14 @@ function addManualResult() {
   setTimeout(() => ta.focus(), 120);
 }
 
+/** Correction masquée par défaut : on ne la voit que sur demande, après avoir cherché. */
+function correctionBox(q, title) {
+  const box = h('details', { class: 'correction card-stone', dataset: { correction: q.id } },
+    h('summary', null, icon('eye', 16), ` ${title} — toucher pour afficher`));
+  box.addEventListener('toggle', () => { if (box.open && !box.querySelector('.corr-body')) { box.append(math(q.correction, 'div', 'corr-body st-body')); renderMath(box); } });
+  return box;
+}
+
 function viewWork(r, ex) {
   const n = ex.questions.length;
   const q = ex.questions[Math.min(r.qIndex, n - 1)];
@@ -273,6 +281,8 @@ function viewWork(r, ex) {
       h('div', { class: 'st-head static' }, h('b', null, `Question ${q.label || r.qIndex + 1}`), q.kind ? chip(q.kind, 'chip-kind') : null, isDone ? h('span', { class: 'done-flag' }, icon('check', 14), 'Terminée') : null),
       q.context && q.context.trim() ? math(q.context, 'div', 'st-context') : null,
       math(q.text, 'div', 'st-body q-text')));
+    const corrs = ex.questions.filter((x, i) => r.done.includes(i) && x.correction && x.correction.trim());
+    if (corrs.length) scroll.append(h('div', { class: 'corr-list' }, corrs.map((x) => correctionBox(x, `Correction de la question ${x.label || ''}`))));
     // actions
     scroll.append(h('div', { class: 'q-actions' },
       btn('Précédente', { cls: 'btn-ghost', icon: 'back', id: 'q-prev', disabled: r.qIndex === 0 || null, onClick: () => update((x) => RM.setQuestion(x, x.qIndex - 1, n)) }),
@@ -356,6 +366,9 @@ function viewRecap(r, ex) {
       h('div', { class: 'stat-tile' }, h('small', null, 'Questions'), h('b', null, `${r.done.length}/${n}`), h('small', { class: 'muted' }, 'terminées')),
       h('div', { class: 'stat-tile chap' }, ring(stat.mastery, { size: 64, label: `${Math.round(stat.mastery * 100)}%` }), h('div', null, h('small', null, ex.chapter), h('b', { class: `lvl-${lvl.id}` }, lvl.label), trendIcon(stat.trend)))),
     dailyDone ? h('div', { class: 'goal-banner' }, icon('leaf', 22), h('div', null, h('b', null, 'Objectif du jour atteint !'), h('p', { class: 'muted small' }, 'Votre arbre grandit. Vous pouvez continuer avec des exercices supplémentaires depuis l’accueil.'))) : null,
+    ex.questions.some((x) => x.correction && x.correction.trim())
+      ? h('section', { class: 'corr-section' }, h('h2', null, 'Corrections'), ex.questions.filter((x) => x.correction && x.correction.trim()).map((x) => correctionBox(x, `Question ${x.label || ''}`)))
+      : null,
     h('section', { class: 'remember card-stone' },
       h('h2', null, 'À retenir ?'),
       h('p', { class: 'muted small' }, 'Gardez un résultat, une formule ou une méthode importante dans votre carnet « Savoir-faire ».'),

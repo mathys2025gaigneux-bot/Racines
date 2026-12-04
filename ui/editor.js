@@ -104,6 +104,7 @@ export function openExerciseEditor(exercise, opts = {}) {
         ctx,
         mathField({ label: 'Énoncé', value: q.text, rows: 3, onInput: (v) => { q.text = v; lazyRefresh(); }, placeholder: 'Énoncé exact de la question (formules entre $…$)' }),
         mathField({ label: 'Résultat établi (ajouté au bloc « Résultats déjà démontrés » une fois la question terminée)', value: q.result, rows: 2, onInput: (v) => { q.result = v; lazyRefresh(); }, placeholder: 'Ex. $\\forall n\\in\\mathbb N,\\ u_n\\le 2$' }),
+        mathField({ label: 'Correction (facultatif — masquée pendant l’exercice, consultable ensuite)', value: q.correction || '', rows: 3, onInput: (v) => { q.correction = v; }, placeholder: 'Corrigé de cette question : texte et formules entre $…$' }),
         !q.context ? h('button', { class: 'link-btn', type: 'button', onClick: () => { q.context = ' '; drawQuestions(); } }, '+ Ajouter un contexte (sous-question)') : null,
       ));
     });

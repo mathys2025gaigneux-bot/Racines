@@ -4,7 +4,7 @@ import { mathErrors } from '../js/math.js';
 import { state, saveExercises, chapterNames, today } from '../js/state.js';
 import { db } from '../js/database.js';
 import { prepareFile, fileKind } from '../js/import-files.js';
-import { getProvider, analyzeWithAI, analyzeLocally } from '../js/ai-service.js';
+import { getProvider, analyzeWithAI, analyzeLocally, errText } from '../js/ai-service.js';
 import { refreshAutoWarnings, unresolvedWarnings, blankExercise } from '../js/exercise-model.js';
 import { uid, fmtDay } from '../js/util.js';
 import { exerciseRow } from './components.js';
@@ -83,7 +83,7 @@ export function openImportFlow() {
       drawPreview();
     } catch (e) {
       if (S.cancelled) return;
-      S.error = e.message || 'Échec de l’analyse.';
+      S.error = errText(e?.message ?? e) || 'Échec de l’analyse.';
       drawSource();
     }
   }
