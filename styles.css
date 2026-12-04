@@ -489,3 +489,9 @@ button.acq-item:hover { border-color: var(--line-2); }
   .grid2 { grid-template-columns: 1fr; }
 }
 body.in-run .app { visibility: hidden; }
+
+/* Corrections (masquées par défaut) */
+.correction { margin: 12px 0; padding: 10px 14px; }
+.correction summary { cursor: pointer; color: var(--gold, #C9A24B); font-weight: 600; }
+.correction .corr-body { margin-top: 10px; }
+.corr-section h2 { font-size: 1.05rem; margin: 18px 0 6px; }

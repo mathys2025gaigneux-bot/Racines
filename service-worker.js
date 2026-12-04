@@ -3,7 +3,7 @@
    Les données utilisateur sont dans IndexedDB : une mise à jour de ce fichier ne les touche JAMAIS.
    Pour publier une nouvelle version, incrémentez VERSION ci-dessous. */
 
-const VERSION = 'racines-v1.0.2';
+const VERSION = 'racines-v1.0.3';
 const CORE = [
   './', 'index.html', 'styles.css', 'manifest.json',
   'js/app.js', 'js/run-model.js', 'js/util.js', 'js/database.js', 'js/state.js', 'js/exercise-engine.js', 'js/exercise-model.js', 'js/statistics.js',
