@@ -1,7 +1,8 @@
 // Couche IndexedDB de RACINES. Toutes les données de l'utilisateur vivent ici (aucun serveur).
 // Les montées de version sont strictement ADDITIVES : on ne supprime ni ne vide jamais un store existant.
 
-export const DB_NAME = 'racines';
+// Nom propre à l'appli : sur GitHub Pages, tous vos sites partagent la même origine (pseudo.github.io) et donc le même espace IndexedDB.
+export const DB_NAME = 'racines-pcsi';
 export const DB_VERSION = 1;
 
 export const STORES = {
@@ -16,13 +17,12 @@ export const STORES = {
 
 let dbPromise = null;
 
-export function openDB() {
-  if (dbPromise) return dbPromise;
-  dbPromise = new Promise((resolve, reject) => {
-    const req = indexedDB.open(DB_NAME, DB_VERSION);
-    req.onupgradeneeded = (ev) => {
+function openAt(version) {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open(DB_NAME, version);
+    req.onupgradeneeded = () => {
       const db = req.result;
-      // Création des stores manquants uniquement (jamais de suppression) ; futures migrations : tester ev.oldVersion.
+      // Création des stores/index manquants uniquement (jamais de suppression).
       for (const [name, cfg] of Object.entries(STORES)) {
         let store;
         if (!db.objectStoreNames.contains(name)) store = db.createObjectStore(name, { keyPath: cfg.keyPath });
@@ -30,14 +30,25 @@ export function openDB() {
         for (const [idx, path] of cfg.indexes || []) if (!store.indexNames.contains(idx)) store.createIndex(idx, path);
       }
     };
-    req.onsuccess = () => {
-      const db = req.result;
-      db.onversionchange = () => db.close();
-      resolve(db);
-    };
+    req.onsuccess = () => { const db = req.result; db.onversionchange = () => db.close(); resolve(db); };
     req.onerror = () => reject(req.error);
     req.onblocked = () => reject(new Error('Base de données bloquée par un autre onglet.'));
   });
+}
+
+export function openDB() {
+  if (dbPromise) return dbPromise;
+  dbPromise = (async () => {
+    let db = await openAt(DB_VERSION);
+    // Auto-réparation : si la base existe déjà dans un état incomplet (ancienne version, autre appli), on monte la version pour recréer les stores manquants.
+    if (Object.keys(STORES).some((n) => !db.objectStoreNames.contains(n))) {
+      const next = db.version + 1;
+      db.close();
+      db = await openAt(next);
+    }
+    return db;
+  })();
+  dbPromise.catch(() => { dbPromise = null; });
   return dbPromise;
 }
 
