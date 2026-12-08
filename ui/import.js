@@ -45,7 +45,7 @@ export function openImportFlow() {
     body.append(
       h('p', { class: 'muted small' }, 'Les énoncés sont recopiés tels quels, jamais reformulés. Vous vérifierez et corrigerez le résultat avant l’enregistrement.'),
       btn('Choisir des fichiers', { cls: 'btn-ghost', icon: 'upload', id: 'import-pick', onClick: async () => { const fs = await pickFiles({ accept: '.pdf,application/pdf,image/*,.txt,.md,.tex,.json,application/json,text/plain', multiple: true }); if (fs.length) { S.files.push(...fs); drawSource(); } } }),
-      S.files.length ? fileList : h('p', { class: 'muted small' }, 'PDF, JPG, PNG ou fichier texte.'),
+      S.files.length ? fileList : h('p', { class: 'muted small' }, 'PDF, photo, texte, ou fichier d’exercices RACINES (.json).'),
       paste, modeBox,
       S.error ? h('div', { class: 'warn-box' }, icon('warn', 18), h('span', { id: 'import-error' }, S.error)) : null,
       S.mode === 'local' ? h('details', { class: 'help' }, h('summary', null, 'Format reconnu par l’analyse locale'), h('pre', { class: 'code' }, LOCAL_HELP)) : null,

@@ -7,7 +7,7 @@ import { sectionTitle } from './components.js';
 import { canInstall, promptInstall, isStandalone, isIOS, applyUpdate, updateWaiting } from './pwa.js';
 import { go, refresh } from './nav.js';
 
-export const APP_VERSION = '1.0.5';
+export const APP_VERSION = '1.0.6';
 
 export async function downloadBackup({ includeSecrets = false, silent = false } = {}) {
   const data = await exportAll({ includeSecrets });

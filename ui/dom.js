@@ -1,5 +1,12 @@
 // Petits utilitaires d'interface : création d'éléments, icônes, feuilles modales, confirmations, notifications.
 
+// Les éléments natifs écrivent « null » / « false » dans la page quand on leur passe ces valeurs (ex. `body.append(cond ? x : null)`).
+// On les ignore ici une fois pour toutes, et on aplatit les tableaux.
+for (const proto of [Element.prototype, DocumentFragment.prototype]) {
+  const nativeAppend = proto.append;
+  proto.append = function append(...nodes) { return nativeAppend.apply(this, nodes.flat(Infinity).filter((n) => n != null && n !== false)); };
+}
+
 export function h(tag, props, ...children) {
   const el = document.createElement(tag);
   for (const [k, v] of Object.entries(props || {})) {
