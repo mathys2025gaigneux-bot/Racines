@@ -30,7 +30,9 @@ async function imageToItem(blob, page) {
 }
 
 async function pdfToItems(file, onProgress) {
-  const pdfjs = await import('../vendor/pdfjs/pdf.min.mjs');
+  let pdfjs;
+  try { pdfjs = await import('../vendor/pdfjs/pdf.min.mjs'); }
+  catch (e) { throw new Error('Le lecteur de PDF ne démarre pas sur ce navigateur (mettez Chrome à jour). En attendant : copiez le texte du PDF dans la case « texte » ou importez des photos des pages.'); }
   pdfjs.GlobalWorkerOptions.workerSrc = new URL('../vendor/pdfjs/pdf.worker.min.mjs', import.meta.url).href;
   const doc = await pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
   const n = Math.min(doc.numPages, MAX_PDF_PAGES);
@@ -66,8 +68,20 @@ async function pdfToItems(file, onProgress) {
 }
 
 /** Prépare un fichier : { name, kind, items, rawText?, pageCount, warnings } */
+export async function sniffKind(file) {
+  try {
+    const b = new Uint8Array(await file.slice(0, 12).arrayBuffer());
+    const str = String.fromCharCode(...b);
+    if (str.startsWith('%PDF')) return 'pdf';
+    if ((b[0] === 0xff && b[1] === 0xd8) || str.startsWith('\x89PNG') || str.startsWith('RIFF')) return 'image';
+    if (b.length && !b.includes(0)) return 'text';
+  } catch { /* ignoré */ }
+  return null;
+}
+
 export async function prepareFile(file, { onProgress } = {}) {
-  const kind = fileKind(file);
+  // Sur Android, un fichier venu d'un Drive ou d'une messagerie peut n'avoir ni extension ni type : on lit son contenu pour le reconnaître.
+  const kind = fileKind(file) || await sniffKind(file);
   if (!kind) throw new Error(`Format non pris en charge : ${file.name} (PDF, JPG, PNG ou texte attendus).`);
   if (kind === 'text') {
     const text = await file.text();
