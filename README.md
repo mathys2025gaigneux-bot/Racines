@@ -20,21 +20,20 @@ Mise à jour : remplacez les fichiers, puis dans `service-worker.js` incrémente
 
 ## 3. Configurer l'IA (analyse des TD)
 
-Les révisions marchent sans IA. L'IA ne sert qu'à importer des PDF/images. La clé API ne doit **jamais** être dans l'appli : elle reste dans une petite passerelle gratuite (Cloudflare Workers).
+Les révisions marchent sans IA. L'IA ne sert qu'à importer des PDF/images. Réglages → Intelligence artificielle : RACINES reconnaît tout seul le mode selon l'URL.
 
-1. Créez un compte gratuit sur <https://dash.cloudflare.com> → *Workers & Pages → Create → Create Worker*, nommez-le `racines-ia`, *Deploy*.
-2. *Edit code* : collez le contenu de `backend/worker.js`, *Deploy*.
-3. *Settings → Variables and Secrets* :
-   - `API_KEY` (secret) : votre clé du fournisseur (Anthropic, OpenAI ou Google Gemini) ;
-   - `ACCESS_TOKEN` (secret) : un mot de passe long de votre choix (ex. 30 caractères aléatoires) ;
-   - `PROVIDER` : `anthropic`, `openai` ou `gemini` ;
-   - `MODEL` : le nom du modèle (ex. `claude-sonnet-4-5`, `gpt-4o`, `gemini-2.0-flash`) — un modèle qui lit les images ;
-   - `ALLOWED_ORIGIN` : `https://VOTRE-PSEUDO.github.io` (sans chemin).
-4. Dans RACINES → *Réglages → Intelligence artificielle* : collez l'URL du Worker (`https://racines-ia.xxx.workers.dev`) et l'`ACCESS_TOKEN`, puis **Tester**.
+**Option A — Direct (le plus simple, ex. OpenRouter)** : URL `https://openrouter.ai/api/v1`, votre clé API (`sk-or-…`), modèle (ex. `openrouter/free`), puis *Tester la connexion*. La clé reste uniquement dans le stockage de votre téléphone (jamais dans le code publié) ; ne cochez pas « Inclure le jeton » dans les sauvegardes si vous partagez le fichier. Les modèles gratuits lisent mal les images : en « Automatique », le texte du PDF est envoyé (formules à vérifier dans l'écran de prévisualisation). Avec un modèle qui lit les images, choisissez « Pages en images ».
 
-Changer de modèle ou de fournisseur = modifier `PROVIDER`/`MODEL`/`API_KEY` dans Cloudflare, sans toucher à l'appli. (Autre fournisseur compatible OpenAI : `PROVIDER=openai` + `API_BASE`.)
+**Option B — Passerelle sécurisée (Cloudflare Worker)** : la clé reste côté serveur.
+1. Compte gratuit sur <https://dash.cloudflare.com> → *Workers & Pages → Create Worker* (`racines-ia`), *Edit code*, collez `backend/worker.js`, *Deploy*.
+2. *Settings → Variables and Secrets* : `API_KEY` (secret), `ACCESS_TOKEN` (secret, mot de passe long), `PROVIDER` (`anthropic`, `openai` ou `gemini`), `MODEL`, `ALLOWED_ORIGIN` (`https://VOTRE-PSEUDO.github.io`).
+3. Dans RACINES : URL du Worker + `ACCESS_TOKEN`, *Tester*.
 
-Fidélité : l'IA recopie les énoncés mot pour mot, signale tout passage douteux, et **rien n'est ajouté sans votre validation** dans l'écran de prévisualisation. Sans passerelle, un import local (texte balisé) reste possible.
+Fidélité : l'IA recopie les énoncés mot pour mot, signale tout passage douteux, et **rien n'est ajouté sans votre validation** dans l'écran de prévisualisation. Chaque question a aussi une case « Correction » (facultative, masquée pendant l'exercice, consultable après la question et dans le bilan).
+
+## Importer un « pack » d'exercices (.json)
+
+Bibliothèque → Importer → choisir un fichier `.json` (ou le coller dans la case texte) : les exercices arrivent avec chapitre, durée, résultats et corrections déjà remplis, **sans IA**. Exemple : `tests/fixtures/TD08-nombres-complexes.json`. Format : voir `{"racines":"exercise-pack","exercises":[…]}` dans ce fichier.
 
 ## 4. Sauvegarde / restauration
 

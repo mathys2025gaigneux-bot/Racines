@@ -1,1 +1,1 @@
-{"name":"racines","version":"1.0.0","type":"module","private":true,"scripts":{"test":"node --test tests/*.test.js","test:e2e":"node tests/e2e/run.mjs","serve":"python3 -m http.server 8080"}}
+{"name":"racines","version":"1.0.0","type":"module","private":true,"scripts":{"test":"node --test tests/*.test.js","test:e2e":"node tests/e2e/run.mjs && node tests/e2e/ai.mjs && node tests/e2e/pack.mjs","serve":"python3 -m http.server 8080"}}
