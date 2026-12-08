@@ -8,7 +8,7 @@
 import { normalizeExtraction, PCSI_CHAPTERS } from './exercise-model.js';
 import { parseTextToExercises } from './local-parser.js';
 
-export const IMAGES_PER_REQUEST = 6;
+export const IMAGES_PER_REQUEST = 3;
 
 export function buildSystemPrompt(knownChapters = []) {
   const chapters = [...new Set([...knownChapters, ...PCSI_CHAPTERS])].slice(0, 60).join(' ; ');
@@ -78,7 +78,7 @@ export class DirectProvider {
   /** Envoyer le texte des PDF plutôt que des images ? (les modèles gratuits ne lisent souvent pas les images) */
   get preferText() { return this.input !== 'images'; }
 
-  async complete({ system, content, maxTokens = 8000, timeoutMs = 240000 }) {
+  async complete({ system, content, maxTokens = 8000, timeoutMs = 150000, mergeSystem = false }) {
     if (!this.ready) throw new Error('IA non configurée : renseignez l’URL, la clé et le modèle (Réglages → Intelligence artificielle).');
     if (typeof navigator !== 'undefined' && navigator.onLine === false) throw new Error('Hors-ligne : l’analyse par IA nécessite une connexion internet.');
     const ctrl = new AbortController();
@@ -89,7 +89,9 @@ export class DirectProvider {
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${this.token}`, 'X-Title': 'RACINES', ...(typeof location !== 'undefined' && location.origin?.startsWith('http') ? { 'HTTP-Referer': location.origin } : {}) },
         body: JSON.stringify({
           model: this.model, temperature: 0, max_tokens: Math.min(maxTokens, 8000),
-          messages: [{ role: 'system', content: system }, { role: 'user', content: content.map((c) => c.type === 'image' ? { type: 'image_url', image_url: { url: `data:${c.mime};base64,${c.data}` } } : { type: 'text', text: c.text }) }],
+          messages: mergeSystem
+            ? [{ role: 'user', content: [{ type: 'text', text: `${system}\n\n---\n` }, ...content.map((c) => c.type === 'image' ? { type: 'image_url', image_url: { url: `data:${c.mime};base64,${c.data}` } } : { type: 'text', text: c.text })] }]
+            : [{ role: 'system', content: system }, { role: 'user', content: content.map((c) => c.type === 'image' ? { type: 'image_url', image_url: { url: `data:${c.mime};base64,${c.data}` } } : { type: 'text', text: c.text }) }],
         }),
         signal: ctrl.signal,
       });
@@ -97,6 +99,7 @@ export class DirectProvider {
       try { data = await res.json(); } catch { /* corps non JSON */ }
       if (!res.ok || data?.error) {
         const msg = errText(data?.error) || `erreur ${res.status}`;
+        if (!mergeSystem && /system|developer|instruction/i.test(msg) && res.status < 500) { clearTimeout(timer); return this.complete({ system, content, maxTokens, timeoutMs, mergeSystem: true }); }
         if (res.status === 401 || res.status === 403) throw new Error(`Clé refusée par le fournisseur (${msg}). Vérifiez la clé API.`);
         if (res.status === 402) throw new Error(`Crédit insuffisant chez le fournisseur (${msg}).`);
         if (res.status === 429) throw new Error('Trop de requêtes : les modèles gratuits sont limités. Patientez une minute et réessayez.');
@@ -182,34 +185,75 @@ export async function analyzeWithAI({ provider, prepared, knownChapters = [], do
     });
     if (usedText) docWarnings.push('Le texte du PDF a été envoyé à l’IA sans les images : les formules ne sont pas toujours lisibles. Vérifiez chaque énoncé avec la page d’origine (ou choisissez « Pages en images » dans les réglages avec un modèle qui lit les images).');
   }
+  // Découpage en petits lots (plus rapides, résultats plus fiables, un échec ne perd pas tout) :
+  // texte : ~4500 caractères par lot, coupé avant un « Exercice » si possible ; images : 3 par lot.
+  const MAX_CHARS = 4500;
   const batches = [];
-  let cur = [], imgs = 0;
+  let cur = [], imgs = 0, chars = 0;
+  const flush = () => { if (cur.length) batches.push(cur); cur = []; imgs = 0; chars = 0; };
+  const pushText = (text, page) => cur.push({ kind: 'text', text, page });
   for (const it of items) {
-    const heavy = it.kind === 'image' ? 1 : 0;
-    if ((heavy && imgs >= IMAGES_PER_REQUEST) || (!heavy && cur.length >= 8 && provider.preferText)) { batches.push(cur); cur = []; imgs = 0; }
-    cur.push(it);
-    imgs += heavy;
+    if (it.kind === 'image') {
+      if (imgs >= IMAGES_PER_REQUEST) flush();
+      cur.push(it); imgs++;
+      continue;
+    }
+    const lines = String(it.text || '').split('\n');
+    let piece = [];
+    const emit = () => { if (piece.length) { const t = piece.join('\n'); pushText(t, it.page); chars += t.length; piece = []; } };
+    for (const line of lines) {
+      const startsExo = /^\s*(?:exercice|exo|problème)\s*\d/i.test(line);
+      const pieceLen = piece.reduce((n, l) => n + l.length + 1, 0);
+      if (chars + pieceLen > MAX_CHARS && (startsExo || chars + pieceLen > MAX_CHARS * 1.5)) { emit(); flush(); }
+      piece.push(line);
+    }
+    emit();
   }
-  if (cur.length) batches.push(cur);
+  flush();
 
   const all = [];
+  const failures = [];
   for (let b = 0; b < batches.length; b++) {
-    onProgress({ step: b, total: batches.length, message: batches.length > 1 ? `Analyse du lot ${b + 1}/${batches.length}…` : 'Analyse du document par l’IA…' });
+    const label = batches.length > 1 ? `Analyse du lot ${b + 1}/${batches.length}` : 'Analyse du document par l’IA';
+    const t0 = Date.now();
+    const timer = setInterval(() => onProgress({ step: b, total: batches.length, message: `${label}… ${Math.round((Date.now() - t0) / 1000)} s` }), 1000);
+    onProgress({ step: b, total: batches.length, message: `${label}…` });
     const content = [{ type: 'text', text: `Document : « ${prepared.name} ». Extrais tous les exercices de ce qui suit.` }];
     for (const it of batches[b]) {
       if (it.kind === 'image') content.push({ type: 'text', text: `[Page ${it.page}]` }, { type: 'image', mime: it.mime, data: it.data });
       else content.push({ type: 'text', text: it.text });
     }
-    const text = await provider.complete({ system, content });
-    const json = parseJsonLoose(text);
-    const res = normalizeExtraction(json, { docName: prepared.name, docId });
+    let res = null, lastErr = null;
+    for (let attempt = 0; attempt < 2 && !res; attempt++) {
+      try {
+        const text = await provider.complete({ system, content });
+        let json;
+        try { json = parseJsonLoose(text); }
+        catch (e) { e.message += ` Début de la réponse : « ${String(text).replace(/\s+/g, ' ').slice(0, 120)} »`; throw e; }
+        res = normalizeExtraction(json, { docName: prepared.name, docId });
+      } catch (e) {
+        lastErr = e;
+        if (/Clé refusée|Crédit insuffisant|non configurée|Hors-ligne/.test(e.message)) break; // inutile de réessayer
+      }
+    }
+    clearInterval(timer);
+    if (!res) {
+      if (!all.length && b === batches.length - 1 && !failures.length) throw lastErr;
+      failures.push(`Lot ${b + 1}/${batches.length} non analysé (${errText(lastErr?.message ?? lastErr)}).`);
+      if (/Clé refusée|Crédit insuffisant/.test(lastErr?.message || '')) break;
+      continue;
+    }
     if (all.length && res.exercises.length && all[all.length - 1].number === res.exercises[0].number) {
-      const w = { where: 'exercice', message: 'Cet exercice semble à cheval sur deux lots de pages : vérifiez qu’il est complet.', source: 'ia', resolved: false };
+      const w = { where: 'exercice', message: 'Cet exercice semble à cheval sur deux lots : vérifiez qu’il est complet.', source: 'ia', resolved: false };
       all[all.length - 1].warnings.push(w);
       res.exercises[0].warnings.push({ ...w });
     }
     all.push(...res.exercises);
     docWarnings.push(...res.documentWarnings);
+  }
+  if (failures.length) {
+    if (!all.length) throw new Error(failures[0]);
+    docWarnings.push(...failures, 'Les exercices des lots non analysés manquent : relancez l’import de ce document pour les récupérer.');
   }
   onProgress({ step: batches.length, total: batches.length, message: 'Analyse terminée.' });
   return { exercises: all, documentWarnings: docWarnings };
