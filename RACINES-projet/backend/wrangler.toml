@@ -1,9 +1,0 @@
-name = "racines-ia"
-main = "worker.js"
-compatibility_date = "2024-11-01"
-
-[vars]
-PROVIDER = "anthropic"
-MODEL = "claude-sonnet-4-5"
-ALLOWED_ORIGIN = "https://VOTRE-PSEUDO.github.io"
-# Secrets (ne jamais les écrire ici) : npx wrangler secret put API_KEY / ACCESS_TOKEN
